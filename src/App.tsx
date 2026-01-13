@@ -23,6 +23,9 @@ import {
   CircularProgress,
   Divider,
 } from "@mui/material";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import ErrorIcon from "@mui/icons-material/Error";
+import InfoIcon from "@mui/icons-material/Info";
 
 const SITE_ID = "7326241b-3ff0-4513-ad18-64cfa81e1a60";
 const LIST_ID = "4016477b-0fdf-4f68-b81b-79e296cb478d";
@@ -34,6 +37,7 @@ const colors = {
   gray: "#F5F5F5",
   textGray: "#666666",
   darkBackground: "#1a1a1a",
+  success: "#4caf50",
 };
 
 interface Activity {
@@ -53,6 +57,13 @@ interface Activity {
   extraInfo?: string[];
 }
 
+interface NotificationModal {
+  open: boolean;
+  type: "success" | "error" | "info";
+  title: string;
+  message: string;
+}
+
 export default function App() {
   const { instance, inProgress } = useMsal();
   const [phone, setPhone] = useState("");
@@ -64,8 +75,17 @@ export default function App() {
   const [registrations, setRegistrations] = useState<{ [key: string]: number }>(
     {}
   );
+  const [userRegisteredActivity, setUserRegisteredActivity] = useState<
+    string | null
+  >(null);
   const [loadingSpots, setLoadingSpots] = useState(true);
   const [loadingPhone, setLoadingPhone] = useState(false);
+  const [notification, setNotification] = useState<NotificationModal>({
+    open: false,
+    type: "info",
+    title: "",
+    message: "",
+  });
 
   // 🔹 AUTOMATISK LOGIN
   useEffect(() => {
@@ -124,7 +144,7 @@ export default function App() {
       maxSpots: 12,
       responsible: { name: "Anne Helen Birkeland" },
       requirements:
-        "Det er greit at klærne ikke strammer, glir ned eller er i veien når man bøyer og strekker seg.",
+        "Behagelige, tøyelige klær som gir god bevegelsesfrihet. Ta med sokker og en ekstra genser eller jakke til avspenningen for ikke å bli kald. Det er greit at klærne ikke strammer, glir ned eller er i veien når man bøyer og strekker seg.",
       extraInfo: [
         "Profesjonell instruktør",
         "Egnet for alle nivåer",
@@ -165,7 +185,7 @@ export default function App() {
     },
   ];
 
-  // 🔹 HENT REGISTRERINGER
+  // 🔹 HENT REGISTRERINGER OG BRUKERENS PÅMELDING
   useEffect(() => {
     const fetchRegistrations = async () => {
       if (inProgress !== "none") return;
@@ -183,11 +203,20 @@ export default function App() {
         );
         const data = await response.json();
         const counts: { [key: string]: number } = {};
+        let userActivity: string | null = null;
+
         data.value.forEach((item: any) => {
           const title = item.fields.Title;
           counts[title] = (counts[title] || 0) + 1;
+
+          // Sjekk om dette er brukerens påmelding
+          if (item.fields.Email === account.username) {
+            userActivity = title;
+          }
         });
+
         setRegistrations(counts);
+        setUserRegisteredActivity(userActivity);
       } catch (error) {
         console.error("Error fetching registrations:", error);
       } finally {
@@ -225,9 +254,25 @@ export default function App() {
     }
   }, [openModal, instance, phoneLoaded]);
 
+  const showNotification = (
+    type: "success" | "error" | "info",
+    title: string,
+    message: string
+  ) => {
+    setNotification({ open: true, type, title, message });
+  };
+
+  const closeNotification = () => {
+    setNotification({ ...notification, open: false });
+  };
+
   const handleActivityClick = (activity: Activity) => {
     if (activity.name === "Lounge på Moxy") {
-      alert("Lounge på Moxy krever ingen påmelding! Bare møt opp.");
+      showNotification(
+        "info",
+        "Ingen påmelding nødvendig",
+        "Lounge på Moxy krever ingen påmelding! Bare møt opp og kos deg."
+      );
       return;
     }
     setSelectedActivity(activity);
@@ -259,27 +304,53 @@ export default function App() {
         (i: any) => i.fields.Title === selectedActivity.name
       );
 
+      // Sjekk om aktiviteten er full
       if (
         selectedActivity.maxSpots !== null &&
         activityRegs.length >= selectedActivity.maxSpots
       ) {
-        alert(`Beklager! ${selectedActivity.name} ble nettopp full.`);
+        showNotification(
+          "error",
+          "Aktiviteten er full",
+          `Beklager! ${selectedActivity.name} ble nettopp full. Prøv en annen aktivitet.`
+        );
         handleCloseModal();
         return;
       }
 
+      // Finn brukerens eksisterende påmelding
+      const existingRegistration = data.value.find(
+        (i: any) => i.fields.Email === account.username
+      );
+
+      // Hvis brukeren allerede er påmeldt SAMME aktivitet
       if (
-        data.value.some(
-          (i: any) =>
-            i.fields.Title === selectedActivity.name &&
-            i.fields.Email === account.username
-        )
+        existingRegistration &&
+        existingRegistration.fields.Title === selectedActivity.name
       ) {
-        alert(`Du er allerede påmeldt ${selectedActivity.name}!`);
+        showNotification(
+          "info",
+          "Allerede påmeldt",
+          `Du er allerede påmeldt ${selectedActivity.name}!`
+        );
         handleCloseModal();
         return;
       }
 
+      // Hvis brukeren er påmeldt en ANNEN aktivitet, slett den først
+      if (existingRegistration) {
+        await fetch(
+          `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items/${existingRegistration.id}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token.accessToken}`,
+            },
+          }
+        );
+      }
+
+      // Meld på den nye aktiviteten
       await fetch(
         `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items`,
         {
@@ -299,17 +370,36 @@ export default function App() {
         }
       );
 
-      alert(`Du er nå påmeldt ${selectedActivity.name}!`);
+      const message = existingRegistration
+        ? `Du er nå meldt over fra ${existingRegistration.fields.Title} til ${selectedActivity.name}! Du vil motta en SMS med detaljer om oppmøte.`
+        : `Du er nå påmeldt ${selectedActivity.name}! Du vil motta en SMS med detaljer om oppmøte.`;
+
+      showNotification("success", "Påmelding vellykket!", message);
       handleCloseModal();
       window.location.reload();
     } catch (error) {
-      alert("Noe gikk galt. Prøv igjen.");
+      showNotification(
+        "error",
+        "Noe gikk galt",
+        "Det oppstod en feil ved påmelding. Vennligst prøv igjen."
+      );
     }
   };
 
   const getSpotsLeft = (activity: Activity) => {
     if (activity.maxSpots === null) return null;
     return Math.max(0, activity.maxSpots - (registrations[activity.name] || 0));
+  };
+
+  const getNotificationIcon = () => {
+    switch (notification.type) {
+      case "success":
+        return <CheckCircleIcon sx={{ fontSize: 50, color: colors.success }} />;
+      case "error":
+        return <ErrorIcon sx={{ fontSize: 50, color: colors.brageRed }} />;
+      case "info":
+        return <InfoIcon sx={{ fontSize: 50, color: colors.brageDarkBlue }} />;
+    }
   };
 
   return (
@@ -409,6 +499,8 @@ export default function App() {
             {activities.map((activity) => {
               const spotsLeft = getSpotsLeft(activity);
               const isFull = spotsLeft !== null && spotsLeft <= 0;
+              const isRegistered = userRegisteredActivity === activity.name;
+
               return (
                 <Grid item xs={12} sm={6} md={4} key={activity.name}>
                   <Card
@@ -417,6 +509,12 @@ export default function App() {
                       borderRadius: 3,
                       opacity: isFull ? 0.6 : 1,
                       transition: "0.3s",
+                      border: isRegistered
+                        ? `3px solid ${colors.success}`
+                        : "none",
+                      boxShadow: isRegistered
+                        ? `0 0 20px ${colors.success}`
+                        : "none",
                       "&:hover": !isFull
                         ? { transform: "translateY(-5px)" }
                         : {},
@@ -441,6 +539,20 @@ export default function App() {
                           fontWeight: 700,
                         }}
                       />
+                      {isRegistered && (
+                        <Chip
+                          icon={<CheckCircleIcon />}
+                          label="Påmeldt"
+                          sx={{
+                            position: "absolute",
+                            top: 15,
+                            left: 15,
+                            bgcolor: colors.success,
+                            color: "white",
+                            fontWeight: 700,
+                          }}
+                        />
+                      )}
                     </Box>
                     <CardContent sx={{ p: 3 }}>
                       <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
@@ -477,12 +589,18 @@ export default function App() {
                         onClick={() => handleActivityClick(activity)}
                         sx={{
                           mt: 2,
-                          bgcolor: colors.brageDarkBlue,
+                          bgcolor: isRegistered
+                            ? colors.success
+                            : colors.brageDarkBlue,
                           py: 1.5,
                           borderRadius: 2,
                         }}
                       >
-                        {isFull ? "Fullt" : "Se detaljer / Påmelding"}
+                        {isFull
+                          ? "Fullt"
+                          : isRegistered
+                          ? "Påmeldt - Endre"
+                          : "Se detaljer / Påmelding"}
                       </Button>
                     </CardContent>
                   </Card>
@@ -511,14 +629,13 @@ export default function App() {
         </UnauthenticatedTemplate>
       </Container>
 
-      {/* MODAL */}
+      {/* PÅMELDINGSMODAL */}
       <Dialog
         open={openModal}
         onClose={handleCloseModal}
         maxWidth="sm"
         fullWidth
       >
-        {/* FIX: Her endret vi fra h2 til div for å unngå feilen */}
         <DialogTitle
           component="div"
           sx={{ bgcolor: colors.brageDarkBlue, color: "white", p: 3 }}
@@ -550,7 +667,7 @@ export default function App() {
 
           {selectedActivity?.requirements && (
             <Box sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
                 Husk:
               </Typography>
               <Typography variant="body2" sx={{ color: colors.textGray }}>
@@ -558,6 +675,33 @@ export default function App() {
               </Typography>
             </Box>
           )}
+
+          {userRegisteredActivity &&
+            userRegisteredActivity !== selectedActivity?.name && (
+              <Box
+                sx={{
+                  bgcolor: "#fff3cd",
+                  p: 2,
+                  borderRadius: 2,
+                  mb: 3,
+                  border: "1px solid #ffc107",
+                }}
+              >
+                <Typography
+                  variant="body2"
+                  sx={{ fontWeight: 700, color: "#856404" }}
+                >
+                  ⚠️ Du er allerede påmeldt: {userRegisteredActivity}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  sx={{ display: "block", mt: 1, color: "#856404" }}
+                >
+                  Ved å bekrefte vil du bli meldt over til{" "}
+                  {selectedActivity?.name}.
+                </Typography>
+              </Box>
+            )}
 
           <TextField
             fullWidth
@@ -584,7 +728,42 @@ export default function App() {
               borderRadius: 2,
             }}
           >
-            Bekreft påmelding
+            {userRegisteredActivity &&
+            userRegisteredActivity !== selectedActivity?.name
+              ? "Meld over"
+              : "Bekreft påmelding"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* VARSLINGSMODAL */}
+      <Dialog
+        open={notification.open}
+        onClose={closeNotification}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogContent sx={{ textAlign: "center", p: 4 }}>
+          <Box sx={{ mb: 2 }}>{getNotificationIcon()}</Box>
+          <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
+            {notification.title}
+          </Typography>
+          <Typography variant="body2" sx={{ color: colors.textGray }}>
+            {notification.message}
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ justifyContent: "center", pb: 3 }}>
+          <Button
+            onClick={closeNotification}
+            variant="contained"
+            sx={{
+              bgcolor: colors.brageDarkBlue,
+              px: 4,
+              py: 1.2,
+              borderRadius: 2,
+            }}
+          >
+            OK
           </Button>
         </DialogActions>
       </Dialog>
