@@ -22,10 +22,17 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  List,
+  ListItem,
+  ListItemIcon,
+  ListItemText,
 } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
 import InfoIcon from "@mui/icons-material/Info";
+import PersonIcon from "@mui/icons-material/Person";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
 
 const SITE_ID = "7326241b-3ff0-4513-ad18-64cfa81e1a60";
 const LIST_ID = "4016477b-0fdf-4f68-b81b-79e296cb478d";
@@ -267,14 +274,6 @@ export default function App() {
   };
 
   const handleActivityClick = (activity: Activity) => {
-    if (activity.name === "Lounge på Moxy") {
-      showNotification(
-        "info",
-        "Ingen påmelding nødvendig",
-        "Lounge på Moxy krever ingen påmelding! Bare møt opp og kos deg."
-      );
-      return;
-    }
     setSelectedActivity(activity);
     setOpenModal(true);
   };
@@ -335,6 +334,17 @@ export default function App() {
     if (!selectedActivity || !phone) return;
     const account = instance.getActiveAccount();
     if (!account) return;
+
+    // Spesialhåndtering for Lounge
+    if (selectedActivity.name === "Lounge på Moxy") {
+      showNotification(
+        "info",
+        "Ingen påmelding nødvendig",
+        "Lounge på Moxy krever ingen påmelding! Bare møt opp og kos deg."
+      );
+      handleCloseModal();
+      return;
+    }
 
     try {
       const token = await instance.acquireTokenSilent({
@@ -606,15 +616,63 @@ export default function App() {
                       </Typography>
                       <Typography
                         variant="body2"
-                        sx={{ color: colors.textGray, mb: 2, minHeight: 40 }}
+                        sx={{ color: colors.textGray, mb: 2 }}
                       >
                         {activity.description}
                       </Typography>
+
                       <Divider sx={{ mb: 2 }} />
+
+                      {/* DETALJERT INFO */}
+                      <Box sx={{ mb: 2 }}>
+                        <Box
+                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
+                        >
+                          <LocationOnIcon
+                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                          />
+                          <Typography
+                            variant="body2"
+                            sx={{ color: colors.textGray }}
+                          >
+                            {activity.location}
+                          </Typography>
+                        </Box>
+                        <Box
+                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
+                        >
+                          <AccessTimeIcon
+                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                          />
+                          <Typography
+                            variant="body2"
+                            sx={{ color: colors.textGray }}
+                          >
+                            {activity.time}
+                          </Typography>
+                        </Box>
+                        <Box
+                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
+                        >
+                          <PersonIcon
+                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                          />
+                          <Typography
+                            variant="body2"
+                            sx={{ color: colors.textGray }}
+                          >
+                            Ansvarlig: {activity.responsible.name}
+                          </Typography>
+                        </Box>
+                      </Box>
+
+                      <Divider sx={{ mb: 2 }} />
+
                       <Typography
                         variant="body2"
                         sx={{
                           fontWeight: 700,
+                          mb: 2,
                           color: isFull
                             ? colors.brageRed
                             : colors.brageDarkBlue,
@@ -629,40 +687,26 @@ export default function App() {
                           : `✓ ${spotsLeft} plasser ledig`}
                       </Typography>
 
-                      {/* HVIS PÅMELDT - VIS BÅDE "SE DETALJER" OG "AVMELD" */}
+                      {/* PÅMELDINGSKNAPPER */}
                       {isRegistered ? (
-                        <Box sx={{ mt: 2 }}>
-                          <Button
-                            fullWidth
-                            variant="contained"
-                            onClick={() => handleActivityClick(activity)}
-                            sx={{
-                              bgcolor: colors.success,
-                              py: 1.5,
-                              borderRadius: 2,
-                              mb: 1,
-                            }}
-                          >
-                            Se detaljer
-                          </Button>
-                          <Button
-                            fullWidth
-                            variant="outlined"
-                            onClick={handleUnregister}
-                            sx={{
-                              color: colors.brageRed,
+                        <Button
+                          fullWidth
+                          variant="outlined"
+                          onClick={handleUnregister}
+                          sx={{
+                            color: colors.brageRed,
+                            borderColor: colors.brageRed,
+                            py: 1.5,
+                            borderRadius: 2,
+                            fontWeight: 700,
+                            "&:hover": {
+                              bgcolor: "rgba(218, 13, 43, 0.1)",
                               borderColor: colors.brageRed,
-                              py: 1.5,
-                              borderRadius: 2,
-                              "&:hover": {
-                                bgcolor: "rgba(218, 13, 43, 0.1)",
-                                borderColor: colors.brageRed,
-                              },
-                            }}
-                          >
-                            Avmeld
-                          </Button>
-                        </Box>
+                            },
+                          }}
+                        >
+                          Avmeld
+                        </Button>
                       ) : (
                         <Button
                           fullWidth
@@ -670,13 +714,13 @@ export default function App() {
                           disabled={isFull}
                           onClick={() => handleActivityClick(activity)}
                           sx={{
-                            mt: 2,
                             bgcolor: colors.brageDarkBlue,
                             py: 1.5,
                             borderRadius: 2,
+                            fontWeight: 700,
                           }}
                         >
-                          {isFull ? "Fullt" : "Se detaljer / Påmelding"}
+                          {isFull ? "Fullt" : "Meld på"}
                         </Button>
                       )}
                     </CardContent>
@@ -780,42 +824,36 @@ export default function App() {
               </Box>
             )}
 
-          {/* VIS BARE TELEFONFELT HVIS BRUKEREN IKKE ER PÅMELDT DENNE AKTIVITETEN */}
-          {userRegisteredActivity !== selectedActivity?.name && (
-            <TextField
-              fullWidth
-              label="Ditt mobilnummer"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="8 siffer"
-              disabled={loadingPhone}
-              helperText="Nødvendig for viktig info via SMS"
-            />
-          )}
+          <TextField
+            fullWidth
+            label="Ditt mobilnummer"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="8 siffer"
+            disabled={loadingPhone}
+            helperText="Nødvendig for viktig info via SMS"
+          />
         </DialogContent>
         <DialogActions sx={{ p: 3, bgcolor: "#fafafa" }}>
           <Button onClick={handleCloseModal} sx={{ color: colors.textGray }}>
-            Lukk
+            Avbryt
           </Button>
-          {/* VIS BARE BEKREFT-KNAPP HVIS IKKE ALLEREDE PÅMELDT */}
-          {userRegisteredActivity !== selectedActivity?.name && (
-            <Button
-              onClick={handleConfirmRegistration}
-              variant="contained"
-              disabled={!phone || loadingPhone}
-              sx={{
-                bgcolor: colors.brageDarkBlue,
-                px: 4,
-                py: 1.2,
-                borderRadius: 2,
-              }}
-            >
-              {userRegisteredActivity &&
-              userRegisteredActivity !== selectedActivity?.name
-                ? "Meld over"
-                : "Bekreft påmelding"}
-            </Button>
-          )}
+          <Button
+            onClick={handleConfirmRegistration}
+            variant="contained"
+            disabled={!phone || loadingPhone}
+            sx={{
+              bgcolor: colors.brageDarkBlue,
+              px: 4,
+              py: 1.2,
+              borderRadius: 2,
+            }}
+          >
+            {userRegisteredActivity &&
+            userRegisteredActivity !== selectedActivity?.name
+              ? "Meld over"
+              : "Bekreft påmelding"}
+          </Button>
         </DialogActions>
       </Dialog>
 
