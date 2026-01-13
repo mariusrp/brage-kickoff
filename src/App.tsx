@@ -285,6 +285,52 @@ export default function App() {
     setPhoneLoaded(false);
   };
 
+  const handleUnregister = async () => {
+    const account = instance.getActiveAccount();
+    if (!account || !userRegisteredActivity) return;
+
+    try {
+      const token = await instance.acquireTokenSilent({
+        ...loginRequest,
+        account,
+      });
+      const response = await fetch(
+        `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items?$expand=fields`,
+        { headers: { Authorization: `Bearer ${token.accessToken}` } }
+      );
+      const data = await response.json();
+
+      const existingRegistration = data.value.find(
+        (i: any) => i.fields.Email === account.username
+      );
+
+      if (existingRegistration) {
+        await fetch(
+          `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items/${existingRegistration.id}`,
+          {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token.accessToken}`,
+            },
+          }
+        );
+
+        showNotification(
+          "success",
+          "Avmelding vellykket",
+          `Du er nå avmeldt ${userRegisteredActivity}.`
+        );
+        window.location.reload();
+      }
+    } catch (error) {
+      showNotification(
+        "error",
+        "Noe gikk galt",
+        "Det oppstod en feil ved avmelding. Vennligst prøv igjen."
+      );
+    }
+  };
+
   const handleConfirmRegistration = async () => {
     if (!selectedActivity || !phone) return;
     const account = instance.getActiveAccount();
@@ -582,26 +628,57 @@ export default function App() {
                           ? "❌ Fullbooket"
                           : `✓ ${spotsLeft} plasser ledig`}
                       </Typography>
-                      <Button
-                        fullWidth
-                        variant="contained"
-                        disabled={isFull}
-                        onClick={() => handleActivityClick(activity)}
-                        sx={{
-                          mt: 2,
-                          bgcolor: isRegistered
-                            ? colors.success
-                            : colors.brageDarkBlue,
-                          py: 1.5,
-                          borderRadius: 2,
-                        }}
-                      >
-                        {isFull
-                          ? "Fullt"
-                          : isRegistered
-                          ? "Påmeldt"
-                          : "Se detaljer / Påmelding"}
-                      </Button>
+
+                      {/* HVIS PÅMELDT - VIS BÅDE "SE DETALJER" OG "AVMELD" */}
+                      {isRegistered ? (
+                        <Box sx={{ mt: 2 }}>
+                          <Button
+                            fullWidth
+                            variant="contained"
+                            onClick={() => handleActivityClick(activity)}
+                            sx={{
+                              bgcolor: colors.success,
+                              py: 1.5,
+                              borderRadius: 2,
+                              mb: 1,
+                            }}
+                          >
+                            Se detaljer
+                          </Button>
+                          <Button
+                            fullWidth
+                            variant="outlined"
+                            onClick={handleUnregister}
+                            sx={{
+                              color: colors.brageRed,
+                              borderColor: colors.brageRed,
+                              py: 1.5,
+                              borderRadius: 2,
+                              "&:hover": {
+                                bgcolor: "rgba(218, 13, 43, 0.1)",
+                                borderColor: colors.brageRed,
+                              },
+                            }}
+                          >
+                            Avmeld
+                          </Button>
+                        </Box>
+                      ) : (
+                        <Button
+                          fullWidth
+                          variant="contained"
+                          disabled={isFull}
+                          onClick={() => handleActivityClick(activity)}
+                          sx={{
+                            mt: 2,
+                            bgcolor: colors.brageDarkBlue,
+                            py: 1.5,
+                            borderRadius: 2,
+                          }}
+                        >
+                          {isFull ? "Fullt" : "Se detaljer / Påmelding"}
+                        </Button>
+                      )}
                     </CardContent>
                   </Card>
                 </Grid>
@@ -703,36 +780,42 @@ export default function App() {
               </Box>
             )}
 
-          <TextField
-            fullWidth
-            label="Ditt mobilnummer"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="8 siffer"
-            disabled={loadingPhone}
-            helperText="Nødvendig for viktig info via SMS"
-          />
+          {/* VIS BARE TELEFONFELT HVIS BRUKEREN IKKE ER PÅMELDT DENNE AKTIVITETEN */}
+          {userRegisteredActivity !== selectedActivity?.name && (
+            <TextField
+              fullWidth
+              label="Ditt mobilnummer"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="8 siffer"
+              disabled={loadingPhone}
+              helperText="Nødvendig for viktig info via SMS"
+            />
+          )}
         </DialogContent>
         <DialogActions sx={{ p: 3, bgcolor: "#fafafa" }}>
           <Button onClick={handleCloseModal} sx={{ color: colors.textGray }}>
-            Avbryt
+            Lukk
           </Button>
-          <Button
-            onClick={handleConfirmRegistration}
-            variant="contained"
-            disabled={!phone || loadingPhone}
-            sx={{
-              bgcolor: colors.brageDarkBlue,
-              px: 4,
-              py: 1.2,
-              borderRadius: 2,
-            }}
-          >
-            {userRegisteredActivity &&
-            userRegisteredActivity !== selectedActivity?.name
-              ? "Meld over"
-              : "Bekreft påmelding"}
-          </Button>
+          {/* VIS BARE BEKREFT-KNAPP HVIS IKKE ALLEREDE PÅMELDT */}
+          {userRegisteredActivity !== selectedActivity?.name && (
+            <Button
+              onClick={handleConfirmRegistration}
+              variant="contained"
+              disabled={!phone || loadingPhone}
+              sx={{
+                bgcolor: colors.brageDarkBlue,
+                px: 4,
+                py: 1.2,
+                borderRadius: 2,
+              }}
+            >
+              {userRegisteredActivity &&
+              userRegisteredActivity !== selectedActivity?.name
+                ? "Meld over"
+                : "Bekreft påmelding"}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
