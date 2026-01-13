@@ -629,38 +629,36 @@ export default function App() {
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        position: "relative",
-        bgcolor: "#0a0a0a",
-        "&::before": {
-          content: '""',
+    <Box sx={{ position: "relative", minHeight: "100vh", overflow: "hidden" }}>
+      {/* Background image */}
+      <Box
+        sx={{
           position: "fixed",
           top: 0,
           left: 0,
-          right: 0,
-          bottom: 0,
+          width: "100%",
+          height: "100%",
           backgroundImage:
             "url('https://images.unsplash.com/photo-1497366216548-37526070297c?w=1920&q=80')",
           backgroundSize: "cover",
           backgroundPosition: "center",
-          filter: "brightness(0.15) grayscale(0.5)",
+          filter: "brightness(0.3) grayscale(0.5)",
           zIndex: 0,
-        },
-        "&::after": {
-          content: '""',
+        }}
+      />
+      {/* Overlay gradient */}
+      <Box
+        sx={{
           position: "fixed",
           top: 0,
           left: 0,
-          right: 0,
-          bottom: 0,
-          background:
-            "linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.7) 100%)",
-          zIndex: 0,
-        },
-      }}
-    >
+          width: "100%",
+          height: "100%",
+          zIndex: 1,
+        }}
+      />
+
+      {/* Container content */}
       <Container maxWidth="lg" sx={{ position: "relative", zIndex: 2, py: 8 }}>
         <AuthenticatedTemplate>
           <Box sx={{ textAlign: "center", mb: 6 }}>
@@ -739,7 +737,7 @@ export default function App() {
                       mb: 0.5,
                     }}
                   >
-                    🚿 Dusj og skift
+                    Dusj og skift
                   </Typography>
                   <Typography
                     variant="body2"
@@ -759,7 +757,7 @@ export default function App() {
                       mb: 0.5,
                     }}
                   >
-                    🍽️ Mat og drikke
+                    Mat og drikke
                   </Typography>
                   <Typography
                     variant="body2"
@@ -779,7 +777,7 @@ export default function App() {
                       mb: 0.5,
                     }}
                   >
-                    📱 SMS-varsling
+                    SMS-varsling
                   </Typography>
                   <Typography
                     variant="body2"
@@ -798,7 +796,7 @@ export default function App() {
                       mb: 0.5,
                     }}
                   >
-                    🚌 Transport til festmiddag
+                    Transport til festmiddag
                   </Typography>
                   <Typography
                     variant="body2"
