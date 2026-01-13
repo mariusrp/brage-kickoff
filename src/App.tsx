@@ -22,10 +22,6 @@ import {
   Chip,
   CircularProgress,
   Divider,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
 } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
@@ -574,11 +570,13 @@ export default function App() {
                       "&:hover": !isFull
                         ? { transform: "translateY(-5px)" }
                         : {},
+                      display: "flex",
+                      flexDirection: "column",
                     }}
                   >
                     <Box
                       sx={{
-                        height: 220,
+                        height: 200,
                         backgroundImage: `url(${activity.image})`,
                         backgroundSize: "cover",
                         backgroundPosition: "center",
@@ -610,58 +608,97 @@ export default function App() {
                         />
                       )}
                     </Box>
-                    <CardContent sx={{ p: 3 }}>
+                    <CardContent
+                      sx={{
+                        p: 3,
+                        flexGrow: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
                       <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
                         {activity.name}
                       </Typography>
                       <Typography
                         variant="body2"
-                        sx={{ color: colors.textGray, mb: 2 }}
+                        sx={{
+                          color: colors.textGray,
+                          mb: 2,
+                          fontStyle: "italic",
+                        }}
                       >
                         {activity.description}
                       </Typography>
 
                       <Divider sx={{ mb: 2 }} />
 
-                      {/* DETALJERT INFO */}
+                      {/* DETALJERT BESKRIVELSE */}
+                      <Box
+                        sx={{
+                          bgcolor: colors.gray,
+                          p: 2,
+                          borderRadius: 2,
+                          mb: 2,
+                          flexGrow: 1,
+                        }}
+                      >
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: colors.textGray,
+                            fontSize: "0.875rem",
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          {activity.detailedInfo}
+                        </Typography>
+                      </Box>
+
+                      {/* METADATA */}
                       <Box sx={{ mb: 2 }}>
                         <Box
-                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            mb: 0.75,
+                          }}
                         >
                           <LocationOnIcon
-                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                            sx={{ fontSize: 16, mr: 1, color: colors.textGray }}
                           />
                           <Typography
-                            variant="body2"
+                            variant="caption"
                             sx={{ color: colors.textGray }}
                           >
                             {activity.location}
                           </Typography>
                         </Box>
                         <Box
-                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            mb: 0.75,
+                          }}
                         >
                           <AccessTimeIcon
-                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                            sx={{ fontSize: 16, mr: 1, color: colors.textGray }}
                           />
                           <Typography
-                            variant="body2"
+                            variant="caption"
                             sx={{ color: colors.textGray }}
                           >
                             {activity.time}
                           </Typography>
                         </Box>
-                        <Box
-                          sx={{ display: "flex", alignItems: "center", mb: 1 }}
-                        >
+                        <Box sx={{ display: "flex", alignItems: "center" }}>
                           <PersonIcon
-                            sx={{ fontSize: 18, mr: 1, color: colors.textGray }}
+                            sx={{ fontSize: 16, mr: 1, color: colors.textGray }}
                           />
                           <Typography
-                            variant="body2"
+                            variant="caption"
                             sx={{ color: colors.textGray }}
                           >
-                            Ansvarlig: {activity.responsible.name}
+                            {activity.responsible.name}
                           </Typography>
                         </Box>
                       </Box>
