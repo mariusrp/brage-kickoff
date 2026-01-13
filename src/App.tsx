@@ -84,7 +84,6 @@ export default function App() {
   const [userRegisteredActivity, setUserRegisteredActivity] = useState<
     string | null
   >(null);
-
   const [loadingSpots, setLoadingSpots] = useState(true);
   const [loadingPhone, setLoadingPhone] = useState(false);
   const [notification, setNotification] = useState<NotificationModal>({
@@ -567,6 +566,7 @@ export default function App() {
               const spotsLeft = getSpotsLeft(activity);
               const isFull = spotsLeft !== null && spotsLeft <= 0;
               const isRegistered = userRegisteredActivity === activity.name;
+              const isLounge = activity.name === "Lounge på Moxy";
 
               return (
                 <Grid item xs={12} sm={6} md={4} key={activity.name}>
@@ -728,7 +728,7 @@ export default function App() {
                           color: isFull ? colors.brageRed : colors.success,
                         }}
                       >
-                        {activity.name === "Lounge på Moxy"
+                        {isLounge
                           ? "✓ Ingen påmelding trengs"
                           : spotsLeft === null
                           ? "✓ Ubegrenset antall plasser"
@@ -737,8 +737,28 @@ export default function App() {
                           : `✓ ${spotsLeft} plasser ledig`}
                       </Typography>
 
-                      {/* PÅMELDINGSKNAPPER */}
-                      {isRegistered ? (
+                      {/* PÅMELDINGSKNAPPER / INFO FOR LOUNGE */}
+                      {isLounge ? (
+                        <Box
+                          sx={{
+                            bgcolor: "rgba(108, 108, 108, 0.1)",
+                            border: `1px solid ${colors.textGray}`,
+                            borderRadius: 2,
+                            p: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              color: colors.brageDarkBlue,
+                              textAlign: "center",
+                              lineHeight: 1.6,
+                            }}
+                          >
+                            Lounge på Moxy krever ingen påmelding!
+                          </Typography>
+                        </Box>
+                      ) : isRegistered ? (
                         <Stack direction="row" spacing={1}>
                           <Button
                             fullWidth
