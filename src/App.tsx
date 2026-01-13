@@ -22,6 +22,7 @@ import {
   Chip,
   CircularProgress,
   Divider,
+  Stack,
 } from "@mui/material";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorIcon from "@mui/icons-material/Error";
@@ -75,6 +76,7 @@ export default function App() {
     null
   );
   const [openModal, setOpenModal] = useState(false);
+  const [viewOnlyMode, setViewOnlyMode] = useState(false); // Nytt: Kun visning av info
   const [registrations, setRegistrations] = useState<{ [key: string]: number }>(
     {}
   );
@@ -231,7 +233,7 @@ export default function App() {
 
   // 🔹 HENT TELEFON AUTOMATISK
   useEffect(() => {
-    if (openModal && !phoneLoaded) {
+    if (openModal && !phoneLoaded && !viewOnlyMode) {
       const fetchUserPhone = async () => {
         const account = instance.getActiveAccount();
         if (!account) return;
@@ -255,7 +257,7 @@ export default function App() {
       };
       fetchUserPhone();
     }
-  }, [openModal, instance, phoneLoaded]);
+  }, [openModal, instance, phoneLoaded, viewOnlyMode]);
 
   const showNotification = (
     type: "success" | "error" | "info",
@@ -269,8 +271,12 @@ export default function App() {
     setNotification({ ...notification, open: false });
   };
 
-  const handleActivityClick = (activity: Activity) => {
+  const handleActivityClick = (
+    activity: Activity,
+    viewOnly: boolean = false
+  ) => {
     setSelectedActivity(activity);
+    setViewOnlyMode(viewOnly);
     setOpenModal(true);
   };
 
@@ -278,6 +284,7 @@ export default function App() {
     setOpenModal(false);
     setSelectedActivity(null);
     setPhoneLoaded(false);
+    setViewOnlyMode(false);
   };
 
   const handleUnregister = async () => {
@@ -315,6 +322,7 @@ export default function App() {
           "Avmelding vellykket",
           `Du er nå avmeldt ${userRegisteredActivity}.`
         );
+        handleCloseModal();
         window.location.reload();
       }
     } catch (error) {
@@ -726,30 +734,50 @@ export default function App() {
 
                       {/* PÅMELDINGSKNAPPER */}
                       {isRegistered ? (
-                        <Button
-                          fullWidth
-                          variant="outlined"
-                          onClick={handleUnregister}
-                          sx={{
-                            color: colors.brageRed,
-                            borderColor: colors.brageRed,
-                            py: 1.5,
-                            borderRadius: 2,
-                            fontWeight: 700,
-                            "&:hover": {
-                              bgcolor: "rgba(218, 13, 43, 0.1)",
+                        <Stack direction="row" spacing={1}>
+                          <Button
+                            fullWidth
+                            variant="outlined"
+                            onClick={() => handleActivityClick(activity, true)}
+                            sx={{
+                              color: colors.brageDarkBlue,
+                              borderColor: colors.brageDarkBlue,
+                              py: 1.5,
+                              borderRadius: 2,
+                              fontWeight: 700,
+                              "&:hover": {
+                                bgcolor: "rgba(0, 0, 43, 0.05)",
+                                borderColor: colors.brageDarkBlue,
+                              },
+                            }}
+                          >
+                            Detaljer
+                          </Button>
+                          <Button
+                            fullWidth
+                            variant="outlined"
+                            onClick={handleUnregister}
+                            sx={{
+                              color: colors.brageRed,
                               borderColor: colors.brageRed,
-                            },
-                          }}
-                        >
-                          Avmeld
-                        </Button>
+                              py: 1.5,
+                              borderRadius: 2,
+                              fontWeight: 700,
+                              "&:hover": {
+                                bgcolor: "rgba(218, 13, 43, 0.1)",
+                                borderColor: colors.brageRed,
+                              },
+                            }}
+                          >
+                            Avmeld
+                          </Button>
+                        </Stack>
                       ) : (
                         <Button
                           fullWidth
                           variant="contained"
                           disabled={isFull}
-                          onClick={() => handleActivityClick(activity)}
+                          onClick={() => handleActivityClick(activity, false)}
                           sx={{
                             bgcolor: colors.brageDarkBlue,
                             py: 1.5,
@@ -834,63 +862,88 @@ export default function App() {
             </Box>
           )}
 
-          {userRegisteredActivity &&
-            userRegisteredActivity !== selectedActivity?.name && (
-              <Box
-                sx={{
-                  bgcolor: "#fff3cd",
-                  p: 2,
-                  borderRadius: 2,
-                  mb: 3,
-                  border: "1px solid #ffc107",
-                }}
-              >
-                <Typography
-                  variant="body2"
-                  sx={{ fontWeight: 700, color: "#856404" }}
-                >
-                  ⚠️ Du er allerede påmeldt: {userRegisteredActivity}
+          {selectedActivity?.extraInfo &&
+            selectedActivity.extraInfo.length > 0 && (
+              <Box sx={{ mb: 3 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                  Viktig informasjon:
                 </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{ display: "block", mt: 1, color: "#856404" }}
-                >
-                  Ved å bekrefte vil du bli meldt over til{" "}
-                  {selectedActivity?.name}.
-                </Typography>
+                {selectedActivity.extraInfo.map((info, index) => (
+                  <Typography
+                    key={index}
+                    variant="body2"
+                    sx={{ color: colors.textGray, mb: 0.5, pl: 2 }}
+                  >
+                    • {info}
+                  </Typography>
+                ))}
               </Box>
             )}
 
-          <TextField
-            fullWidth
-            label="Ditt mobilnummer"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="8 siffer"
-            disabled={loadingPhone}
-            helperText="Nødvendig for viktig info via SMS"
-          />
+          {/* VISNING KUN HVIS IKKE VIEW-ONLY MODE */}
+          {!viewOnlyMode && (
+            <>
+              {userRegisteredActivity &&
+                userRegisteredActivity !== selectedActivity?.name && (
+                  <Box
+                    sx={{
+                      bgcolor: "#fff3cd",
+                      p: 2,
+                      borderRadius: 2,
+                      mb: 3,
+                      border: "1px solid #ffc107",
+                    }}
+                  >
+                    <Typography
+                      variant="body2"
+                      sx={{ fontWeight: 700, color: "#856404" }}
+                    >
+                      ⚠️ Du er allerede påmeldt: {userRegisteredActivity}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{ display: "block", mt: 1, color: "#856404" }}
+                    >
+                      Ved å bekrefte vil du bli meldt over til{" "}
+                      {selectedActivity?.name}.
+                    </Typography>
+                  </Box>
+                )}
+
+              <TextField
+                fullWidth
+                label="Ditt mobilnummer"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="8 siffer"
+                disabled={loadingPhone}
+                helperText="Nødvendig for viktig info via SMS"
+              />
+            </>
+          )}
         </DialogContent>
         <DialogActions sx={{ p: 3, bgcolor: "#fafafa" }}>
           <Button onClick={handleCloseModal} sx={{ color: colors.textGray }}>
-            Avbryt
+            {viewOnlyMode ? "Lukk" : "Avbryt"}
           </Button>
-          <Button
-            onClick={handleConfirmRegistration}
-            variant="contained"
-            disabled={!phone || loadingPhone}
-            sx={{
-              bgcolor: colors.brageDarkBlue,
-              px: 4,
-              py: 1.2,
-              borderRadius: 2,
-            }}
-          >
-            {userRegisteredActivity &&
-            userRegisteredActivity !== selectedActivity?.name
-              ? "Meld over"
-              : "Bekreft påmelding"}
-          </Button>
+          {!viewOnlyMode && (
+            <Button
+              onClick={handleConfirmRegistration}
+              variant="contained"
+              disabled={!phone || loadingPhone}
+              sx={{
+                bgcolor: colors.brageDarkBlue,
+                px: 4,
+                py: 1.2,
+                borderRadius: 2,
+              }}
+            >
+              {userRegisteredActivity &&
+              userRegisteredActivity !== selectedActivity?.name
+                ? "Meld over"
+                : "Bekreft påmelding"}
+            </Button>
+          )}
         </DialogActions>
       </Dialog>
 
