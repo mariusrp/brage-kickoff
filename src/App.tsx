@@ -30,6 +30,7 @@ import InfoIcon from "@mui/icons-material/Info";
 import PersonIcon from "@mui/icons-material/Person";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
 const SITE_ID = "7326241b-3ff0-4513-ad18-64cfa81e1a60";
 const LIST_ID = "4016477b-0fdf-4f68-b81b-79e296cb478d";
@@ -76,13 +77,14 @@ export default function App() {
     null
   );
   const [openModal, setOpenModal] = useState(false);
-  const [viewOnlyMode, setViewOnlyMode] = useState(false); // Nytt: Kun visning av info
+  const [viewOnlyMode, setViewOnlyMode] = useState(false);
   const [registrations, setRegistrations] = useState<{ [key: string]: number }>(
     {}
   );
   const [userRegisteredActivity, setUserRegisteredActivity] = useState<
     string | null
   >(null);
+
   const [loadingSpots, setLoadingSpots] = useState(true);
   const [loadingPhone, setLoadingPhone] = useState(false);
   const [notification, setNotification] = useState<NotificationModal>({
@@ -462,6 +464,11 @@ export default function App() {
     }
   };
 
+  const handleBackToIntranet = () => {
+    window.location.href =
+      "https://bragefinans.sharepoint.com/sites/Ledelsen/SitePages/Kick_Off_Endelig.aspx";
+  };
+
   return (
     <Box sx={{ position: "relative", minHeight: "100vh", overflow: "hidden" }}>
       <Box
@@ -718,9 +725,7 @@ export default function App() {
                         sx={{
                           fontWeight: 700,
                           mb: 2,
-                          color: isFull
-                            ? colors.brageRed
-                            : colors.brageDarkBlue,
+                          color: isFull ? colors.brageRed : colors.success,
                         }}
                       >
                         {activity.name === "Lounge på Moxy"
@@ -793,6 +798,93 @@ export default function App() {
                 </Grid>
               );
             })}
+
+            {/* TILBAKE TIL INTRANETTET KORT */}
+            <Grid item xs={12} sm={6} md={4}>
+              <Card
+                sx={{
+                  height: "100%",
+                  borderRadius: 3,
+                  transition: "0.3s",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  background: `linear-gradient(135deg, ${colors.brageDarkBlue} 0%, ${colors.brageRed} 100%)`,
+                  "&:hover": {
+                    transform: "translateY(-5px)",
+                    boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
+                  },
+                }}
+                onClick={handleBackToIntranet}
+              >
+                <Box
+                  sx={{
+                    height: 200,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    position: "relative",
+                    overflow: "hidden",
+                  }}
+                >
+                  <ArrowBackIcon
+                    sx={{
+                      fontSize: 100,
+                      color: "rgba(255,255,255,0.3)",
+                    }}
+                  />
+                </Box>
+                <CardContent
+                  sx={{
+                    p: 3,
+                    flexGrow: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    textAlign: "center",
+                  }}
+                >
+                  <Typography
+                    variant="h5"
+                    sx={{
+                      fontWeight: 700,
+                      mb: 2,
+                      color: colors.white,
+                    }}
+                  >
+                    Tilbake til Intranettet
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "rgba(255,255,255,0.9)",
+                      mb: 3,
+                    }}
+                  >
+                    Gå tilbake til SharePoint-siden
+                  </Typography>
+
+                  <Button
+                    variant="contained"
+                    startIcon={<ArrowBackIcon />}
+                    sx={{
+                      bgcolor: colors.white,
+                      color: colors.brageDarkBlue,
+                      py: 1.5,
+                      px: 4,
+                      borderRadius: 2,
+                      fontWeight: 700,
+                      "&:hover": {
+                        bgcolor: colors.gray,
+                      },
+                    }}
+                  >
+                    Gå tilbake
+                  </Button>
+                </CardContent>
+              </Card>
+            </Grid>
           </Grid>
         </AuthenticatedTemplate>
 
