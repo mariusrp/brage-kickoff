@@ -599,7 +599,7 @@ export default function App() {
                         {isFull
                           ? "Fullt"
                           : isRegistered
-                          ? "Påmeldt - Endre"
+                          ? "Påmeldt"
                           : "Se detaljer / Påmelding"}
                       </Button>
                     </CardContent>
