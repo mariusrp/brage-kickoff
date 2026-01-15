@@ -97,9 +97,42 @@ export default function App() {
   useEffect(() => {
     const account = instance.getActiveAccount();
     if (!account && inProgress === InteractionStatus.None) {
+      console.log("🔐 No active account, redirecting to login...");
       instance.loginRedirect(loginRequest);
     }
   }, [instance, inProgress]);
+
+  // 🔹 ROBUST TOKEN ACQUISITION
+  const acquireToken = async () => {
+    const account = instance.getActiveAccount();
+
+    if (!account) {
+      console.error("❌ No active account");
+      throw new Error("No active account");
+    }
+
+    try {
+      const response = await instance.acquireTokenSilent({
+        ...loginRequest,
+        account,
+      });
+      return response.accessToken;
+    } catch (error: any) {
+      console.warn("⚠️ Silent token acquisition failed:", error.errorCode);
+
+      if (
+        error.errorCode === "interaction_required" ||
+        error.errorCode === "consent_required" ||
+        error.errorCode === "login_required"
+      ) {
+        console.log("🔄 Triggering interactive login...");
+        await instance.acquireTokenRedirect(loginRequest);
+        return null;
+      }
+
+      throw error;
+    }
+  };
 
   const activities: Activity[] = [
     {
@@ -191,66 +224,100 @@ export default function App() {
     },
   ];
 
-  // 🔹 HENT REGISTRERINGER OG BRUKERENS PÅMELDING
+  // 🔹 HENT REGISTRERINGER MED ROBUST ERROR HANDLING
   useEffect(() => {
     const fetchRegistrations = async () => {
-      if (inProgress !== "none") return;
+      if (inProgress !== InteractionStatus.None) {
+        console.log("⏳ MSAL initialization in progress...");
+        return;
+      }
+
       const account = instance.getActiveAccount();
-      if (!account) return;
+      if (!account) {
+        console.log("⚠️ No active account for fetching registrations");
+        setLoadingSpots(false);
+        return;
+      }
 
       try {
-        const token = await instance.acquireTokenSilent({
-          ...loginRequest,
-          account,
-        });
+        console.log("📊 Fetching registrations...");
+        const token = await acquireToken();
+
+        if (!token) {
+          return;
+        }
+
         const response = await fetch(
           `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items?$expand=fields`,
-          { headers: { Authorization: `Bearer ${token.accessToken}` } }
+          { headers: { Authorization: `Bearer ${token}` } }
         );
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        }
+
         const data = await response.json();
-        const counts: { [key: string]: number } = {};
+        const counts: { [key: string]: number } = {
+          Badstu: 0,
+          Løpegruppe: 0,
+          Yoga: 0,
+          "Gå-gruppe": 0,
+          "Lounge på Moxy": 0,
+        };
         let userActivity: string | null = null;
 
         data.value.forEach((item: any) => {
           const title = item.fields.Title;
           counts[title] = (counts[title] || 0) + 1;
 
-          // Sjekk om dette er brukerens påmelding
           if (item.fields.Email === account.username) {
             userActivity = title;
           }
         });
 
+        console.log("✅ Registrations fetched:", counts);
         setRegistrations(counts);
         setUserRegisteredActivity(userActivity);
-      } catch (error) {
-        console.error("Error fetching registrations:", error);
+      } catch (error: any) {
+        console.error("❌ Error fetching registrations:", error);
       } finally {
         setLoadingSpots(false);
       }
     };
+
     fetchRegistrations();
   }, [instance, inProgress]);
 
-  // 🔹 HENT TELEFON AUTOMATISK
+  // 🔹 HENT TELEFONNUMMER MED ERROR HANDLING
   useEffect(() => {
     if (openModal && !phoneLoaded && !viewOnlyMode) {
       const fetchUserPhone = async () => {
         const account = instance.getActiveAccount();
         if (!account) return;
+
         setLoadingPhone(true);
         try {
-          const token = await instance.acquireTokenSilent({
-            ...loginRequest,
-            account,
-          });
+          const token = await acquireToken();
+
+          if (!token) {
+            setLoadingPhone(false);
+            setPhoneLoaded(true);
+            return;
+          }
+
           const res = await fetch("https://graph.microsoft.com/v1.0/me", {
-            headers: { Authorization: `Bearer ${token.accessToken}` },
+            headers: { Authorization: `Bearer ${token}` },
           });
-          const userData = await res.json();
-          if (userData.mobilePhone) setPhone(userData.mobilePhone);
+
+          if (res.ok) {
+            const userData = await res.json();
+            if (userData.mobilePhone) {
+              setPhone(userData.mobilePhone);
+            }
+          }
           setPhoneLoaded(true);
         } catch (e) {
+          console.warn("Could not fetch phone number:", e);
           setPhoneLoaded(true);
         } finally {
           setLoadingPhone(false);
@@ -293,16 +360,15 @@ export default function App() {
     if (!account || !userRegisteredActivity) return;
 
     try {
-      const token = await instance.acquireTokenSilent({
-        ...loginRequest,
-        account,
-      });
+      const token = await acquireToken();
+      if (!token) return;
+
       const response = await fetch(
         `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items?$expand=fields`,
-        { headers: { Authorization: `Bearer ${token.accessToken}` } }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-      const data = await response.json();
 
+      const data = await response.json();
       const existingRegistration = data.value.find(
         (i: any) => i.fields.Email === account.username
       );
@@ -312,9 +378,7 @@ export default function App() {
           `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items/${existingRegistration.id}`,
           {
             method: "DELETE",
-            headers: {
-              Authorization: `Bearer ${token.accessToken}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
           }
         );
 
@@ -327,6 +391,7 @@ export default function App() {
         window.location.reload();
       }
     } catch (error) {
+      console.error("Unregister error:", error);
       showNotification(
         "error",
         "Noe gikk galt",
@@ -340,7 +405,6 @@ export default function App() {
     const account = instance.getActiveAccount();
     if (!account) return;
 
-    // Spesialhåndtering for Lounge
     if (selectedActivity.name === "Lounge på Moxy") {
       showNotification(
         "info",
@@ -352,20 +416,19 @@ export default function App() {
     }
 
     try {
-      const token = await instance.acquireTokenSilent({
-        ...loginRequest,
-        account,
-      });
+      const token = await acquireToken();
+      if (!token) return;
+
       const response = await fetch(
         `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items?$expand=fields`,
-        { headers: { Authorization: `Bearer ${token.accessToken}` } }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
+
       const data = await response.json();
       const activityRegs = data.value.filter(
         (i: any) => i.fields.Title === selectedActivity.name
       );
 
-      // Sjekk om aktiviteten er full
       if (
         selectedActivity.maxSpots !== null &&
         activityRegs.length >= selectedActivity.maxSpots
@@ -379,12 +442,10 @@ export default function App() {
         return;
       }
 
-      // Finn brukerens eksisterende påmelding
       const existingRegistration = data.value.find(
         (i: any) => i.fields.Email === account.username
       );
 
-      // Hvis brukeren allerede er påmeldt SAMME aktivitet
       if (
         existingRegistration &&
         existingRegistration.fields.Title === selectedActivity.name
@@ -398,26 +459,22 @@ export default function App() {
         return;
       }
 
-      // Hvis brukeren er påmeldt en ANNEN aktivitet, slett den først
       if (existingRegistration) {
         await fetch(
           `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items/${existingRegistration.id}`,
           {
             method: "DELETE",
-            headers: {
-              Authorization: `Bearer ${token.accessToken}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
           }
         );
       }
 
-      // Meld på den nye aktiviteten
       await fetch(
         `https://graph.microsoft.com/v1.0/sites/${SITE_ID}/lists/${LIST_ID}/items`,
         {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${token.accessToken}`,
+            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
@@ -439,6 +496,7 @@ export default function App() {
       handleCloseModal();
       window.location.reload();
     } catch (error) {
+      console.error("Registration error:", error);
       showNotification(
         "error",
         "Noe gikk galt",
@@ -487,7 +545,6 @@ export default function App() {
 
       <Container maxWidth="lg" sx={{ position: "relative", zIndex: 2, py: 8 }}>
         <AuthenticatedTemplate>
-          {/* HEADER */}
           <Box sx={{ textAlign: "center", mb: 6 }}>
             <Typography
               variant="h2"
@@ -507,7 +564,6 @@ export default function App() {
             </Typography>
           </Box>
 
-          {/* PRAKTISK INFO */}
           <Card
             sx={{
               background: "rgba(255, 255, 255, 0.95)",
@@ -560,7 +616,6 @@ export default function App() {
             </CardContent>
           </Card>
 
-          {/* AKTIVITETSLISTE */}
           <Grid container spacing={3}>
             {activities.map((activity) => {
               const spotsLeft = getSpotsLeft(activity);
@@ -647,7 +702,6 @@ export default function App() {
 
                       <Divider sx={{ mb: 2 }} />
 
-                      {/* DETALJERT BESKRIVELSE */}
                       <Box
                         sx={{
                           bgcolor: colors.gray,
@@ -669,7 +723,6 @@ export default function App() {
                         </Typography>
                       </Box>
 
-                      {/* METADATA */}
                       <Box sx={{ mb: 2 }}>
                         <Box
                           sx={{
@@ -737,12 +790,11 @@ export default function App() {
                           : `✓ ${spotsLeft} plasser ledig`}
                       </Typography>
 
-                      {/* PÅMELDINGSKNAPPER / INFO FOR LOUNGE */}
                       {isLounge ? (
                         <Box
                           sx={{
-                            bgcolor: "rgba(108, 108, 108, 0.1)",
-                            border: `1px solid ${colors.textGray}`,
+                            bgcolor: "rgba(76, 175, 80, 0.1)",
+                            border: `1px solid ${colors.success}`,
                             borderRadius: 2,
                             p: 2,
                           }}
@@ -750,9 +802,10 @@ export default function App() {
                           <Typography
                             variant="body2"
                             sx={{
-                              color: colors.brageDarkBlue,
+                              color: colors.success,
                               textAlign: "center",
                               lineHeight: 1.6,
+                              fontWeight: 600,
                             }}
                           >
                             Lounge på Moxy krever ingen påmelding!
@@ -927,7 +980,6 @@ export default function App() {
         </UnauthenticatedTemplate>
       </Container>
 
-      {/* PÅMELDINGSMODAL */}
       <Dialog
         open={openModal}
         onClose={handleCloseModal}
@@ -992,7 +1044,6 @@ export default function App() {
               </Box>
             )}
 
-          {/* VISNING KUN HVIS IKKE VIEW-ONLY MODE */}
           {!viewOnlyMode && (
             <>
               {userRegisteredActivity &&
@@ -1059,7 +1110,6 @@ export default function App() {
         </DialogActions>
       </Dialog>
 
-      {/* VARSLINGSMODAL */}
       <Dialog
         open={notification.open}
         onClose={closeNotification}
